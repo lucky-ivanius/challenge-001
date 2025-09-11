@@ -17,16 +17,24 @@ extern crate alloc;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+pub mod portfolio_reader;
+
+use crate::portfolio_reader::IPortfolioReader;
+
 /// Import items from the SDK. The prelude contains common traits and macros.
 use stylus_sdk::{
     alloy_primitives::{Address, U256},
     alloy_sol_types::sol,
+    function_selector,
     prelude::*,
     stylus_core::log,
 };
 
 /// Import OpenZeppelin Ownable functionality
-use openzeppelin_stylus::access::ownable::{self, IOwnable, Ownable};
+use openzeppelin_stylus::{
+    access::ownable::{self, IOwnable, Ownable},
+    token::erc20::interface::Erc20Interface,
+};
 
 /// Error types for the contract
 #[derive(SolidityError, Debug)]
@@ -150,6 +158,10 @@ impl YourContract {
         // This function allows the contract to receive ETH
         // The #[payable] attribute allows it to accept value
     }
+
+    pub fn get_user_token_balances(&self, user: Address, tokens: Vec<Erc20Interface>) -> Vec<U256> {
+        self.get_user_token_balances_batch(user, tokens)
+    }
 }
 
 /// Implementation of the IOwnable interface
@@ -170,9 +182,44 @@ impl IOwnable for YourContract {
     }
 }
 
+#[public]
+impl IPortfolioReader for YourContract {
+    fn get_user_token_balances_batch(
+        &self,
+        user: Address,
+        tokens: Vec<Erc20Interface>,
+    ) -> Vec<U256> {
+        let mut balances = Vec::<U256>::new();
+
+        for j in 0..tokens.len() {
+            let token = &tokens[j];
+
+            if token.address.eq(&Address::ZERO) {
+                let eth = self.vm().balance(user);
+
+                balances.push(eth);
+
+                continue;
+            }
+
+            match token.balance_of(self, user) {
+                Ok(amount) => {
+                    balances.push(amount);
+                }
+                Err(_) => {
+                    balances.push(U256::from(0));
+                }
+            };
+        }
+
+        balances
+    }
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
+    use openzeppelin_stylus::token::erc20::Erc20;
     use stylus_sdk::testing::*;
 
     #[no_mangle]
@@ -211,5 +258,21 @@ mod test {
         assert_eq!(contract.premium(), true);
         assert_eq!(contract.total_counter(), U256::from(2));
         assert_eq!(contract.user_greeting_counter(sender), U256::from(2));
+    }
+
+    #[test]
+    fn test_get_user_tokens() {
+        let vm = TestVM::default();
+        let mut contract = YourContract::from(&vm);
+
+        // Test initialization
+        let owner_addr = Address::from([1u8; 20]);
+        let _ = contract.constructor(owner_addr);
+
+        let mut token = Erc20::from(&vm);
+        let amount = U256::from(10000) * U256::from(10).pow(U256::from(18));
+        let _ = token._mint(vm.msg_sender(), amount);
+
+        // assert_eq!(balance, amount);
     }
 }
