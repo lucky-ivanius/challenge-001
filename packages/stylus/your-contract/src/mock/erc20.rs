@@ -7,12 +7,13 @@ use stylus_sdk::{
 };
 
 sol_storage! {
-    #[entrypoint]
     pub struct MockERC20 {
         #[borrow]
         Erc20 erc20
     }
 }
+
+unsafe impl TopLevelStorage for MockERC20 {}
 
 #[public]
 #[inherit(Erc20)]
