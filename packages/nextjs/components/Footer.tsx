@@ -85,6 +85,18 @@ export const Footer = () => {
                 Support
               </a>
             </div>
+            <span>·</span>
+            <div className="text-center">
+              <a href="https://faucet.circle.com/" target="_blank" rel="noreferrer" className="link">
+                USDC Faucet
+              </a>
+            </div>
+            <span>·</span>
+            <div className="text-center">
+              <a href="https://faucets.chain.link/" target="_blank" rel="noreferrer" className="link">
+                LINK Faucet
+              </a>
+            </div>
           </div>
         </ul>
       </div>
