@@ -24,14 +24,25 @@ export const TokenItem = ({ token, value, priceUsd }: TokenItemProps) => {
       </div>
       <div className="flex flex-col gap-1 items-end justify-center">
         <span className="font-bold">
-          {Number(formatUnits(value, token.decimals)).toLocaleString()} {token.symbol}
+          {Number(formatUnits(value, token.decimals)).toLocaleString(navigator.language ?? "en-US", {
+            maximumFractionDigits: 6,
+          })}{" "}
+          {token.symbol}
         </span>
         <div>
           <span className="font-semibold">
-            ${(Number(formatUnits(value, token.decimals)) * priceUsd).toLocaleString()}
+            $
+            {(Number(formatUnits(value, token.decimals)) * priceUsd).toLocaleString(navigator.language ?? "en-US", {
+              maximumFractionDigits: 2,
+            })}
           </span>
           <span> / </span>
-          <span className="opacity-70">${priceUsd.toLocaleString()}</span>
+          <span className="opacity-70">
+            $
+            {priceUsd.toLocaleString(navigator.language ?? "en-US", {
+              maximumFractionDigits: 2,
+            })}
+          </span>
         </div>
       </div>
     </div>

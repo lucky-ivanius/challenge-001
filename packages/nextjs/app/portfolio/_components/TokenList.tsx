@@ -111,7 +111,12 @@ export const TokenList = ({ batch }: TokenListProps) => {
       <div className="flex items-center justify-between w-full">
         <div>
           <span className="text-xl font-medium opacity-80">Total value: </span>
-          <span className="text-xl font-bold">${calculateTotalValue().toLocaleString()}</span>
+          <span className="text-xl font-bold">
+            $
+            {calculateTotalValue().toLocaleString(navigator.language ?? "en-US", {
+              maximumFractionDigits: 2,
+            })}
+          </span>
         </div>
         <button type="button" className="btn btn-sm" disabled={isLoading} onClick={() => fetchData()}>
           <ArrowPathIcon className="h-4 w-4" />
