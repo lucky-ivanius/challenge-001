@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useCallback, useRef, useState } from "react";
+import { Bars3Icon, BugAntIcon, CurrencyDollarIcon } from "@heroicons/react/24/outline";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SwitchTheme } from "./SwitchTheme";
-import { Bars3Icon, BugAntIcon } from "@heroicons/react/24/outline";
+import type React from "react";
+import { useCallback, useRef, useState } from "react";
 import { RainbowKitCustomConnectButton } from "~~/components/scaffold-eth";
 import { useOutsideClick, useTargetNetwork } from "~~/hooks/scaffold-eth";
 import { arbitrumNitro } from "~~/utils/scaffold-stylus/supportedChains";
+import { SwitchTheme } from "./SwitchTheme";
 
 type HeaderMenuLink = {
   label: string;
@@ -20,6 +21,11 @@ export const menuLinks: HeaderMenuLink[] = [
   {
     label: "Home",
     href: "/",
+  },
+  {
+    label: "Portfolio",
+    href: "/portfolio",
+    icon: <CurrencyDollarIcon className="h-4 w-4" />,
   },
   {
     label: "Debug Contracts",

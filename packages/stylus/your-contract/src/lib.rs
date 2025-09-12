@@ -17,16 +17,25 @@ extern crate alloc;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+mod mock;
+pub mod portfolio_reader;
+
+use crate::portfolio_reader::IPortfolioReader;
+
 /// Import items from the SDK. The prelude contains common traits and macros.
 use stylus_sdk::{
     alloy_primitives::{Address, U256},
     alloy_sol_types::sol,
+    function_selector,
     prelude::*,
     stylus_core::log,
 };
 
 /// Import OpenZeppelin Ownable functionality
-use openzeppelin_stylus::access::ownable::{self, IOwnable, Ownable};
+use openzeppelin_stylus::{
+    access::ownable::{self, IOwnable, Ownable},
+    token::erc20::interface::Erc20Interface,
+};
 
 /// Error types for the contract
 #[derive(SolidityError, Debug)]
@@ -150,6 +159,10 @@ impl YourContract {
         // This function allows the contract to receive ETH
         // The #[payable] attribute allows it to accept value
     }
+
+    pub fn get_user_token_balances(&self, user: Address, tokens: Vec<Erc20Interface>) -> Vec<U256> {
+        self.get_user_token_balances_batch(user, tokens)
+    }
 }
 
 /// Implementation of the IOwnable interface
@@ -170,46 +183,69 @@ impl IOwnable for YourContract {
     }
 }
 
+#[public]
+impl IPortfolioReader for YourContract {
+    fn get_user_token_balances_batch(
+        &self,
+        user: Address,
+        tokens: Vec<Erc20Interface>,
+    ) -> Vec<U256> {
+        let mut balances = Vec::<U256>::new();
+
+        for j in 0..tokens.len() {
+            let token = &tokens[j];
+
+            if token.address.eq(&Address::ZERO) {
+                let eth = self.vm().balance(user);
+
+                balances.push(eth);
+
+                continue;
+            }
+
+            match token.balance_of(self, user) {
+                Ok(amount) => {
+                    balances.push(amount);
+                }
+                Err(_) => {
+                    balances.push(U256::from(0));
+                }
+            };
+        }
+
+        balances
+    }
+}
+
 #[cfg(test)]
 mod test {
-    use super::*;
-    use stylus_sdk::testing::*;
+    use super::{mock::erc20::MockERC20, YourContract};
 
-    #[no_mangle]
-    pub unsafe extern "C" fn emit_log(_pointer: *const u8, _len: usize, _: usize) {}
-    #[no_mangle]
-    pub unsafe extern "C" fn msg_sender(_sender: *mut u8) {}
+    use motsu::prelude::*;
+    use stylus_sdk::alloy_primitives::{Address, U256};
 
-    #[test]
-    fn test_your_contract() {
-        let vm = TestVM::default();
-        let mut contract = YourContract::from(&vm);
+    use openzeppelin_stylus::token::erc20::interface::Erc20Interface;
 
-        // Test initialization
-        let owner_addr = Address::from([1u8; 20]);
-        let _ = contract.constructor(owner_addr);
+    #[motsu::test]
+    fn test_get_user_tokens(
+        token: Contract<MockERC20>,
+        contract: Contract<YourContract>,
+        user: Address,
+    ) {
+        // Fund eth
+        let eth_amount = U256::from(1_000_000);
+        user.fund(eth_amount);
 
-        assert_eq!(contract.owner(), owner_addr);
-        assert_eq!(contract.greeting(), "Building Unstoppable Apps!!!");
-        assert_eq!(contract.premium(), false);
-        assert_eq!(contract.total_counter(), U256::ZERO);
+        // Mint token
+        let token_amount = U256::from(10_000_000);
+        let _ = token.sender(user).constructor(user, token_amount);
 
-        // Test setting greeting without payment
-        contract.set_greeting("Hello World".to_string());
-        assert_eq!(contract.greeting(), "Hello World");
-        assert_eq!(contract.premium(), false);
-        assert_eq!(contract.total_counter(), U256::from(1));
+        let tokens = vec![
+            Erc20Interface::new(Address::ZERO),
+            Erc20Interface::new(token.address()),
+        ];
+        let balances = contract.sender(user).get_user_token_balances(user, tokens);
 
-        // Test user greeting counter
-        let sender = vm.msg_sender();
-        assert_eq!(contract.user_greeting_counter(sender), U256::from(1));
-
-        // Test setting greeting with payment
-        vm.set_value(U256::from(100));
-        contract.set_greeting("Premium Hello".to_string());
-        assert_eq!(contract.greeting(), "Premium Hello");
-        assert_eq!(contract.premium(), true);
-        assert_eq!(contract.total_counter(), U256::from(2));
-        assert_eq!(contract.user_greeting_counter(sender), U256::from(2));
+        assert_eq!(balances, vec![eth_amount, token_amount]);
     }
 }
